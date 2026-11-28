@@ -64,7 +64,7 @@ jobs:
             ['Skyforge V1.23 — Module B2b Physical Progress and S-curves — Source Code V000001','runtime/physical_progress_publish.py','69dfafb4936806c7dda05388060c9d5c937cc93e','physical_progress_publish.py'],
             ['Skyforge V1.24 — Module B2c Baseline Actual Forecast Gantt — Source Code V000001','runtime/gantt_overlay.py','35f288e7cb87257398bec6af5f6a6b228e0c5d87','gantt_overlay.py'],
             ['Skyforge V1.25 — Primavera P6 Terminology and WBS Presentation — Source Code V000001','runtime/p6_structure.py','6eb348dfa35b1c8a9e5147c64363d1d24f6d0d69','p6_structure.py'],
-            ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','runtime/resource_planning.py','5f06f2623011acb5a7d94f4de83fb32680a21d7d','resource_planning.py']
+            ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','runtime/resource_planning.py','1890ce7947048da71369ad86c78f5b4a7e4ab3d8','resource_planning.py']
           ];
           for(const [title,sourcePath,sha,name] of sources){
             const q=new URLSearchParams({q:"name = '"+title+"' and mimeType = 'application/vnd.google-apps.document' and trashed = false",fields:'nextPageToken,files(id,name)',pageSize:'100'});
