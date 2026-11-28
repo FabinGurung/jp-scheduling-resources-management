@@ -63,7 +63,8 @@ jobs:
             ['Skyforge V1.23 — Module B2b Physical Progress and S-curves — Source Code V000001','runtime/physical_progress.py','523b04acd5f50b8fc47438df39aa237ea60d73ee','physical_progress.py'],
             ['Skyforge V1.23 — Module B2b Physical Progress and S-curves — Source Code V000001','runtime/physical_progress_publish.py','69dfafb4936806c7dda05388060c9d5c937cc93e','physical_progress_publish.py'],
             ['Skyforge V1.24 — Module B2c Baseline Actual Forecast Gantt — Source Code V000001','runtime/gantt_overlay.py','35f288e7cb87257398bec6af5f6a6b228e0c5d87','gantt_overlay.py'],
-            ['Skyforge V1.25 — Primavera P6 Terminology and WBS Presentation — Source Code V000001','runtime/p6_structure.py','6eb348dfa35b1c8a9e5147c64363d1d24f6d0d69','p6_structure.py']
+            ['Skyforge V1.25 — Primavera P6 Terminology and WBS Presentation — Source Code V000001','runtime/p6_structure.py','6eb348dfa35b1c8a9e5147c64363d1d24f6d0d69','p6_structure.py'],
+            ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','runtime/resource_planning.py','5f06f2623011acb5a7d94f4de83fb32680a21d7d','resource_planning.py']
           ];
           for(const [title,sourcePath,sha,name] of sources){
             const q=new URLSearchParams({q:"name = '"+title+"' and mimeType = 'application/vnd.google-apps.document' and trashed = false",fields:'nextPageToken,files(id,name)',pageSize:'100'});
@@ -88,7 +89,7 @@ jobs:
             if(actual!==sha)throw Error('Native code changed: AI review and checksum registration required for '+name);
             writeFileSync(join(out,name),code);
           }
-          console.log('SKYFORGE_NATIVE_CODE_READBACK_PASS 12 exact reviewed source files');
+          console.log('SKYFORGE_NATIVE_CODE_READBACK_PASS 13 exact reviewed source files');
           NODE
       - name: Reconstruct complete reviewed kernel from native Google Docs
         env:
@@ -384,6 +385,37 @@ jobs:
       - name: Verify static presentation after legacy isolation
         run: |
           NODE_PATH="$RUNNER_TEMP/primavera-browser/node_modules" node "$RUNNER_TEMP/skyforge-native-code/static-qa.cjs" dist
+      - name: Build and verify native project quantity and resource workloads
+        env:
+          GOOGLE_OAUTH_ACCESS_TOKEN: ${{ steps.skyforge-auth.outputs.access_token }}
+        run: |
+          python3 "$RUNNER_TEMP/skyforge-native-code/resource_planning.py" --self-test
+          python3 "$RUNNER_TEMP/skyforge-native-code/resource_planning.py" dist --audit build/private/v126-resource-planning.json
+          node --check dist/schedules/assets/app.js
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const read=p=>JSON.parse(readFileSync('dist/schedules/'+p,'utf8'));
+          const i=read('data/project-index.json'),p=read('data/quantity-portfolio.json'),r=read('release.json');
+          assert.equal(i.projects.filter(x=>!x.retired).length,p.projects.length);
+          assert.equal(i.projects.length,r.source_project_records);
+          assert.equal(p.projects.length,r.active_projects);
+          assert.equal(i.projects.find(x=>x.id==='PORT-000009').title,'Basanta Baral Poudel');
+          assert.equal(i.projects.find(x=>x.id==='PORT-000018').canonical_id,'PORT-000009');
+          assert.ok(i.projects.find(x=>x.id==='PORT-000018').retired);
+          assert.equal(i.projects.find(x=>x.id==='PORT-000023').title,'Yam Kumari Poudel');
+          assert.equal(i.projects.find(x=>x.id==='PORT-000024').title,'Bhuwan Rana');
+          let count=0;for(const x of i.projects){const m=read('data/projects/'+x.id+'.json');assert.equal(m.id,x.id);assert.ok(m.quantity_resources);count+=m.quantity_resources.items.length;assert.ok(!JSON.stringify(m.quantity_resources).includes('docs.google.com'));}
+          assert.equal(count,r.estimate_lines);assert.ok(count>0);
+          assert.equal(r.quantity_resources,'V126_NATIVE_PRECOMPUTED');
+          console.log('V126_PUBLIC_CONTRACT_PASS '+p.projects.length+' projects, '+count+' quantity lines');
+          NODE
+          NODE_PATH="$RUNNER_TEMP/primavera-browser/node_modules" node <<'NODE'
+          const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
+          const root=path.resolve('dist');
+          const server=http.createServer((req,res)=>{let p=decodeURIComponent(new URL(req.url,'http://localhost').pathname);let f=path.join(root,p);if(fs.existsSync(f)&&fs.statSync(f).isDirectory())f=path.join(f,'index.html');if(!fs.existsSync(f)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',f.endsWith('.js')?'text/javascript':f.endsWith('.json')?'application/json':f.endsWith('.css')?'text/css':'text/html');res.end(fs.readFileSync(f));});
+          (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;const browser=await chromium.launch({headless:true,args:['--no-sandbox']});try{const page=await browser.newPage();await page.goto(base+'/schedules/projects/index.html');await page.getByText('23 projects found').waitFor();assert.equal(await page.locator('.project-card').count(),23);await page.goto(base+'/schedules/projects/control.html?project=PORT-000023&view=quantities');await page.getByRole('heading',{name:'Estimate quantities and resource workload'}).waitFor();await page.getByRole('heading',{name:'Work quantities',exact:true}).waitFor();await page.goto(base+'/schedules/resources/index.html');await page.getByRole('heading',{name:'Portfolio material and work quantities'}).waitFor();assert.equal(await page.getByLabel('Quantity category').count(),1);console.log('V126_BROWSER_PASS');}finally{await browser.close();server.close();}})().catch(e=>{console.error(e);server.close();process.exitCode=1;});
+          NODE
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -428,7 +460,7 @@ jobs:
             try{const r=await get('schedules/release.json');if(r.ok){const j=await r.json();if(j.workflow_run===process.env.GITHUB_RUN_ID){release=j;break;}}}catch{}
             await new Promise(r=>setTimeout(r,5000));
           }
-          assert.ok(release,'Expected published release not found');assert.equal(release.publisher_commit,process.env.GITHUB_SHA);assert.equal(release.public_engine_files,0);assert.equal(release.interactive_pages,14);assert.equal(release.kernel_source,'GOOGLE_DOCS_EXACT_SNAPSHOT');assert.equal(release.progress_control,'B1_NATIVE_PRECOMPUTED');assert.equal(release.forecast_control,'B2A_NATIVE_PRECOMPUTED');assert.equal(release.physical_progress,'B2B_NATIVE_PRECOMPUTED');assert.equal(release.gantt_overlay,'B2C_NATIVE_PRECOMPUTED');assert.equal(release.p6_structure,'P6_TERMINOLOGY_WBS_V1');
+          assert.ok(release,'Expected published release not found');assert.equal(release.publisher_commit,process.env.GITHUB_SHA);assert.equal(release.public_engine_files,0);assert.equal(release.interactive_pages,14);assert.equal(release.kernel_source,'GOOGLE_DOCS_EXACT_SNAPSHOT');assert.equal(release.progress_control,'B1_NATIVE_PRECOMPUTED');assert.equal(release.forecast_control,'B2A_NATIVE_PRECOMPUTED');assert.equal(release.physical_progress,'B2B_NATIVE_PRECOMPUTED');assert.equal(release.gantt_overlay,'B2C_NATIVE_PRECOMPUTED');assert.equal(release.p6_structure,'P6_TERMINOLOGY_WBS_V1');assert.equal(release.quantity_resources,'V126_NATIVE_PRECOMPUTED');const qp=await (await get('schedules/data/quantity-portfolio.json')).json();assert.equal(qp.projects.length,release.active_projects);assert.equal(release.active_projects,23);assert.ok(release.estimate_lines>0);
           for(const p of ['index.html','schedules/','schedules/projects/index.html','schedules/projects/gantt.html?project=PORT-000001','schedules/projects/calendar.html?project=PORT-000001','schedules/projects/control.html?project=PORT-000001','schedules/resources/index.html','schedules/resources/modules.html','schedules/resources/sources.html','planner.html'])assert.equal((await get(p)).status,200,p);
           const m=await (await get('schedules/data/projects/PORT-000001.json')).json();
           assert.equal(m.planning_control.scenario.state,'RELATIVE_CALENDAR');assert.equal(m.planning_control.scenario.finish,524);assert.equal(m.planning_control.scenario.zero_float_count,91);assert.equal(m.planning_control.scenario.activities.length,156);
