@@ -69,7 +69,7 @@ jobs:
             ['Skyforge V1.27 — Project Activity Networks and Resource Leveling — Source Code V000001','scripts/verify-primavera-docsheet-v2.mjs','a2d91ab5526d7ed309fabb5641f524a11da5b015','verify-primavera-docsheet-v2.mjs'],
             ['Skyforge V1.28 — Registered Project Source Navigator — Source Code V000001','runtime/source_navigator.py','57ec7ba3469c7b02af03816c0afd164c10961a78','source_navigator.py'],
             ['Skyforge V1.29 — Measurement Reconciliation and Network Readiness — Source Code V000001','runtime/network_readiness.py','09efa5bf75f79280b29a2721c83f082284d6d115','network_readiness.py'],
-            ['Skyforge V1.30 — BOQ WBS Activity Grouping — Source Code V000001','runtime/boq_wbs_grouping.py','0680a814e266fdb7a69de73722e0e221195354fc','boq_wbs_grouping.py']
+            ['Skyforge V1.30 — BOQ WBS Activity Grouping — Source Code V000002','runtime/boq_wbs_grouping.py','1d3b4b342f1613969773b4b615aea039c7cd2826','boq_wbs_grouping.py']
           ];
           for(const [title,sourcePath,sha,name] of sources){
             const q=new URLSearchParams({q:"name = '"+title+"' and mimeType = 'application/vnd.google-apps.document' and trashed = false",fields:'nextPageToken,files(id,name)',pageSize:'100'});
