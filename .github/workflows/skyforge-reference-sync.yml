@@ -71,8 +71,9 @@ jobs:
             ['Skyforge V1.29 — Measurement Reconciliation and Network Readiness — Source Code V000001','runtime/network_readiness.py','09efa5bf75f79280b29a2721c83f082284d6d115','network_readiness.py'],
             ['Skyforge V1.30 — BOQ WBS Activity Grouping — Source Code V000002','runtime/boq_wbs_grouping.py','1d3b4b342f1613969773b4b615aea039c7cd2826','boq_wbs_grouping.py'],
             ['Skyforge V1.31 — WBS Grouped Gantt Presentation — Source Code V000001','runtime/gantt_wbs_grouping.py','0f6a3e1ab3beef8abf7423c49b80b465a40d25ab','gantt_wbs_grouping.py'],
-            ['Skyforge V1.32 — Publisher Workflow — Source Code V000001','runtime/reference-sync-v132.mjs','03a02ce8e87e06372f2d61b7bbd7812f39b92f26','reference-sync-v132.mjs'],
-            ['Skyforge V1.32 — Publisher Workflow — Source Code V000001','runtime/productivity-starters-v132.mjs','2bd6d62a507e3eda69ef52c8bd6aafdae533b494','productivity-starters-v132.mjs']
+            ['Skyforge V1.32 — Publisher Workflow — Source Code V000002','runtime/reference-sync-v132.mjs','03a02ce8e87e06372f2d61b7bbd7812f39b92f26','reference-sync-v132.mjs'],
+            ['Skyforge V1.32 — Publisher Workflow — Source Code V000002','runtime/productivity-starters-v132.mjs','2bd6d62a507e3eda69ef52c8bd6aafdae533b494','productivity-starters-v132.mjs'],
+            ['Skyforge V1.32 — Publisher Workflow — Source Code V000002','runtime/build-site-docsheet-v132.mjs','5d5f407267f4f82177cdf9d127eaac6064611935','build-site-docsheet-v132.mjs']
           ];
           for(const [title,sourcePath,sha,name] of sources){
             const q=new URLSearchParams({q:"name = '"+title+"' and mimeType = 'application/vnd.google-apps.document' and trashed = false",fields:'nextPageToken,files(id,name)',pageSize:'100'});
@@ -97,7 +98,7 @@ jobs:
             if(actual!==sha)throw Error('Native code changed: AI review and checksum registration required for '+name);
             writeFileSync(join(out,name),code);
           }
-          console.log('SKYFORGE_NATIVE_CODE_READBACK_PASS 21 exact reviewed source files');
+          console.log('SKYFORGE_NATIVE_CODE_READBACK_PASS 22 exact reviewed source files');
           NODE
       - name: Reconstruct complete reviewed kernel from native Google Docs
         env:
@@ -106,6 +107,7 @@ jobs:
           node "$RUNNER_TEMP/skyforge-native-code/hydrate-kernel.mjs" "$GITHUB_WORKSPACE"
           cp "$RUNNER_TEMP/skyforge-native-code/reference-sync-v132.mjs" scripts/sync-reference-norms.mjs
           cp "$RUNNER_TEMP/skyforge-native-code/productivity-starters-v132.mjs" src/reference/productivity-starters.mjs
+          cp "$RUNNER_TEMP/skyforge-native-code/build-site-docsheet-v132.mjs" scripts/build-site-docsheet-v2.mjs
           cp "$RUNNER_TEMP/skyforge-native-code/qa-primavera-browser.mjs" scripts/qa-primavera-browser.mjs
           cp "$RUNNER_TEMP/skyforge-native-code/verify-primavera-docsheet-v2.mjs" scripts/verify-primavera-docsheet-v2.mjs
       - name: Validate canonical Skyforge kernel
