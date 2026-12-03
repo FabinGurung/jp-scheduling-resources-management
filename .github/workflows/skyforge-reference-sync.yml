@@ -71,9 +71,9 @@ jobs:
             ['Skyforge V1.29 — Measurement Reconciliation and Network Readiness — Source Code V000001','runtime/network_readiness.py','09efa5bf75f79280b29a2721c83f082284d6d115','network_readiness.py'],
             ['Skyforge V1.30 — BOQ WBS Activity Grouping — Source Code V000002','runtime/boq_wbs_grouping.py','1d3b4b342f1613969773b4b615aea039c7cd2826','boq_wbs_grouping.py'],
             ['Skyforge V1.31 — WBS Grouped Gantt Presentation — Source Code V000001','runtime/gantt_wbs_grouping.py','0f6a3e1ab3beef8abf7423c49b80b465a40d25ab','gantt_wbs_grouping.py'],
-            ['Skyforge V1.32 — Publisher Workflow — Source Code V000002','runtime/reference-sync-v132.mjs','03a02ce8e87e06372f2d61b7bbd7812f39b92f26','reference-sync-v132.mjs'],
-            ['Skyforge V1.32 — Publisher Workflow — Source Code V000002','runtime/productivity-starters-v132.mjs','2bd6d62a507e3eda69ef52c8bd6aafdae533b494','productivity-starters-v132.mjs'],
-            ['Skyforge V1.32 — Publisher Workflow — Source Code V000002','runtime/build-site-docsheet-v132.mjs','5d5f407267f4f82177cdf9d127eaac6064611935','build-site-docsheet-v132.mjs']
+            ['Skyforge V1.32 — Publisher Workflow — Source Code V000003','runtime/reference-sync-v132.mjs','34fadef996693b941ecc5ae64976d773e18fac6f','reference-sync-v132.mjs'],
+            ['Skyforge V1.32 — Publisher Workflow — Source Code V000003','runtime/productivity-starters-v132.mjs','98a9ddc0563f0a19b97ef5df8295c963986471a8','productivity-starters-v132.mjs'],
+            ['Skyforge V1.32 — Publisher Workflow — Source Code V000003','runtime/build-site-docsheet-v132.mjs','5d5f407267f4f82177cdf9d127eaac6064611935','build-site-docsheet-v132.mjs']
           ];
           for(const [title,sourcePath,sha,name] of sources){
             const q=new URLSearchParams({q:"name = '"+title+"' and mimeType = 'application/vnd.google-apps.document' and trashed = false",fields:'nextPageToken,files(id,name)',pageSize:'100'});
