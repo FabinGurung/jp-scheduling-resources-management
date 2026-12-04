@@ -74,7 +74,8 @@ jobs:
             ['Skyforge V1.32 — Publisher Workflow — Source Code V000003','runtime/reference-sync-v132.mjs','34fadef996693b941ecc5ae64976d773e18fac6f','reference-sync-v132.mjs'],
             ['Skyforge V1.32 — Publisher Workflow — Source Code V000003','runtime/productivity-starters-v132.mjs','98a9ddc0563f0a19b97ef5df8295c963986471a8','productivity-starters-v132.mjs'],
             ['Skyforge V1.32 — Publisher Workflow — Source Code V000003','runtime/build-site-docsheet-v132.mjs','5d5f407267f4f82177cdf9d127eaac6064611935','build-site-docsheet-v132.mjs'],
-            ['Skyforge V1.33 — Shared Portfolio Leveling — Publisher Source V000001','runtime/shared_portfolio_leveling.py','f326b524150c3c06ba465b303ff8e91536eeaff7','shared_portfolio_leveling.py']
+            ['Skyforge V1.33 — Shared Portfolio Leveling — Publisher Source V000001','runtime/shared_portfolio_leveling.py','f326b524150c3c06ba465b303ff8e91536eeaff7','shared_portfolio_leveling.py'],
+            ['Skyforge V1.34 — Harisharan Integrated Pilot — Publisher Source V000001','runtime/harisharan_pilot.py','4c88d678b3064c51c603c52fc178fd0591b1f2d3','harisharan_pilot.py']
           ];
           for(const [title,sourcePath,sha,name] of sources){
             const q=new URLSearchParams({q:"name = '"+title+"' and mimeType = 'application/vnd.google-apps.document' and trashed = false",fields:'nextPageToken,files(id,name)',pageSize:'100'});
@@ -99,7 +100,7 @@ jobs:
             if(actual!==sha)throw Error('Native code changed: AI review and checksum registration required for '+name);
             writeFileSync(join(out,name),code);
           }
-          console.log('SKYFORGE_NATIVE_CODE_READBACK_PASS 23 exact reviewed source files');
+          console.log('SKYFORGE_NATIVE_CODE_READBACK_PASS 24 exact reviewed source files');
           NODE
       - name: Reconstruct complete reviewed kernel from native Google Docs
         env:
@@ -527,6 +528,12 @@ jobs:
           const root=path.resolve('dist');const server=http.createServer((req,res)=>{let f=path.join(root,decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(fs.existsSync(f)&&fs.statSync(f).isDirectory())f=path.join(f,'index.html');if(!fs.existsSync(f)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',f.endsWith('.js')?'text/javascript':f.endsWith('.json')?'application/json':f.endsWith('.css')?'text/css':'text/html');res.end(fs.readFileSync(f));});
           (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;const browser=await chromium.launch({headless:true,args:['--no-sandbox']});try{const page=await browser.newPage({viewport:{width:390,height:844}});for(const id of ['PORT-000014','PORT-000002','PORT-000008']){await page.goto(base+'/schedules/projects/control.html?project='+id+'&view=gantt');await page.getByRole('heading',{name:'BOQ reference Gantt by WBS',exact:true}).waitFor();const m=JSON.parse(fs.readFileSync(path.join(root,'schedules/data/projects',id+'.json'),'utf8'));assert.equal(await page.locator('.candidate-gantt-work').count(),m.boq_wbs_grouping.work_items);assert.equal(await page.locator('.candidate-gantt-reference-bar').count(),m.activity_network.reference_scheduled);if(id==='PORT-000014'){assert.ok(await page.locator('.gantt-wbs-group').count()>0);assert.ok(await page.locator('.gantt-activity').count()>0);}}console.log('V131_BROWSER_PASS');}finally{await browser.close();server.close();}})().catch(e=>{console.error(e);server.close();process.exitCode=1;});
           NODE
+      - name: Refresh Harisharan integrated pilot from live project Sheet
+        env:
+          GOOGLE_OAUTH_ACCESS_TOKEN: ${{ steps.skyforge-auth.outputs.access_token }}
+        run: |
+          python3 "$RUNNER_TEMP/skyforge-native-code/harisharan_pilot.py" dist
+          node --check dist/schedules/assets/app.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
