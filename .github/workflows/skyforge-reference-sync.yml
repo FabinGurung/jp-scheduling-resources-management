@@ -75,7 +75,7 @@ jobs:
             ['Skyforge V1.32 — Publisher Workflow — Source Code V000003','runtime/productivity-starters-v132.mjs','98a9ddc0563f0a19b97ef5df8295c963986471a8','productivity-starters-v132.mjs'],
             ['Skyforge V1.32 — Publisher Workflow — Source Code V000003','runtime/build-site-docsheet-v132.mjs','5d5f407267f4f82177cdf9d127eaac6064611935','build-site-docsheet-v132.mjs'],
             ['Skyforge V1.33 — Shared Portfolio Leveling — Publisher Source V000001','runtime/shared_portfolio_leveling.py','f326b524150c3c06ba465b303ff8e91536eeaff7','shared_portfolio_leveling.py'],
-            ['Skyforge V1.34 — Harisharan Integrated Pilot — Publisher Source V000002','runtime/harisharan_pilot.py','66c0a1defa6d21bc9b391834e463645061a74cd3','harisharan_pilot.py']
+            ['Skyforge V1.34 — Harisharan Integrated Pilot — Publisher Source V000003','runtime/harisharan_pilot.py','97f666e57072dd6c1a12fc63f8e0e2f3d923b4ba','harisharan_pilot.py']
           ];
           for(const [title,sourcePath,sha,name] of sources){
             const q=new URLSearchParams({q:"name = '"+title+"' and mimeType = 'application/vnd.google-apps.document' and trashed = false",fields:'nextPageToken,files(id,name)',pageSize:'100'});
@@ -582,7 +582,7 @@ jobs:
           for(const p of ['index.html','schedules/','schedules/projects/index.html','schedules/projects/gantt.html?project=PORT-000001','schedules/projects/calendar.html?project=PORT-000001','schedules/projects/control.html?project=PORT-000001','schedules/resources/index.html','schedules/resources/modules.html','schedules/resources/sources.html','planner.html'])assert.equal((await get(p)).status,200,p);
           const m=await (await get('schedules/data/projects/PORT-000001.json')).json();
           assert.equal(m.planning_control.scenario.state,'RELATIVE_CALENDAR');assert.equal(m.planning_control.scenario.finish,524);assert.equal(m.planning_control.scenario.zero_float_count,91);assert.equal(m.planning_control.scenario.activities.length,156);
-          assert.ok(!('relative_span_mismatches' in m.planning_control));assert.ok(m.progress_control);assert.ok(m.forecast_control);assert.ok(['AVAILABLE','NOT_AVAILABLE'].includes(m.physical_progress.state));assert.ok(['AVAILABLE','NOT_AVAILABLE'].includes(m.gantt_overlay.state));assert.ok((await (await get('schedules/assets/app.js')).text()).includes('ganttOverlayView();'));assert.ok((await (await get('schedules/assets/app.js')).text()).includes('Measured physical progress'));assert.ok(!('intake_counts' in m.planning_settings));assert.ok(m.public_narrative.includes('The construction programme organizes activities, dependencies, work stages and milestones.'));assert.ok(m.p6_structure.template.length===8);const har=await (await get('schedules/data/projects/PORT-000014.json')).json();assert.equal(har.p6_structure.mode,'Hierarchical WBS');assert.ok((await (await get('schedules/assets/app.js')).text()).includes('p6WbsTree'));
+          assert.ok(!('relative_span_mismatches' in m.planning_control));assert.ok(m.progress_control);assert.ok(m.forecast_control);assert.ok(['AVAILABLE','NOT_AVAILABLE'].includes(m.physical_progress.state));assert.ok(['AVAILABLE','NOT_AVAILABLE'].includes(m.gantt_overlay.state));assert.ok((await (await get('schedules/assets/app.js')).text()).includes('ganttOverlayView();'));assert.ok((await (await get('schedules/assets/app.js')).text()).includes('Measured physical progress'));assert.ok(!('intake_counts' in m.planning_settings));assert.ok(m.public_narrative.includes('The construction programme organizes activities, dependencies, work stages and milestones.'));assert.ok(m.p6_structure.template.length===8);const har=await (await get('schedules/data/projects/PORT-000014.json')).json();assert.equal(har.p6_structure.mode,'Hierarchical WBS');assert.ok((await (await get('schedules/assets/app.js')).text()).includes('p6WbsTree'));assert.equal(release.harisharan_pilot,"V000003_REFERENCE_MILESTONE");assert.equal(har.harisharan_pilot.version,"V000003");assert.equal(har.harisharan_pilot.activities.length,839);assert.equal(har.harisharan_pilot.trade_scenario.activities.length,839);assert.equal(har.harisharan_pilot.planning_coverage,34);assert.equal(har.harisharan_pilot.scope.length,34);assert.equal(har.harisharan_pilot.assumptions.length,11);assert.equal(har.harisharan_pilot.rate_holds,0);
           assert.equal((await get('src/kernel/cpm.mjs')).status,404);
           assert.doesNotMatch(await (await get('planner.html')).text(),/<script\b/i);
           console.log('SKYFORGE_STATIC_LIVE_READBACK_PASS '+process.env.GITHUB_RUN_ID);
@@ -610,3 +610,25 @@ jobs:
           fi
           gh release view "$tag" --json tagName,url,targetCommitish,isDraft,isPrerelease
           gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq '.object.sha'
+
+  tagged-release-harisharan-m1:
+    needs: live-readback
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Release Harisharan reference-planning milestone
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag='v1.34.0-harisharan-planning.1'
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Milestone already released; immutable target preserved."
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Skyforge M1 · Harisharan reference planning" --notes "First integrated project milestone: 839 activities, 1321 FS0 links, live native Sheets recalculation, two resource scenarios, 34 BOQ planning workload mappings including eight assumption-based items, cost/material/progress/forecast modules and existing Pages projection. This is an assumption-based planning engine release, NOT a signed structural design, measured site record or approved construction baseline. Missing field evidence, independent trade availability, design and final quantities remain explicit. Other projects and accepted records are unchanged. Live model: https://fabingurung.github.io/jp-scheduling-resources-management/schedules/projects/gantt.html?project=PORT-000014 ."
+          fi
+          gh release view "$tag" --json tagName,url,targetCommitish,isDraft,isPrerelease
