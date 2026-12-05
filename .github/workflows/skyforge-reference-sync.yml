@@ -77,7 +77,7 @@ jobs:
             ['Skyforge V1.33 — Shared Portfolio Leveling — Publisher Source V000001','runtime/shared_portfolio_leveling.py','f326b524150c3c06ba465b303ff8e91536eeaff7','shared_portfolio_leveling.py'],
             ['Skyforge V1.34.1 — Harisharan M1 QA Maintenance — Publisher Source V000005','runtime/harisharan_pilot.py','12786cc0967eefec9f5539da7cdb6d353b937abd','harisharan_pilot.py'],
             ['PORT-000014__SCHEDULE_NARRATIVE__LIVE_V000001__Harisharan Residence','review/harisharan_m2_engine.js','3e11858ac8828eaf8c5ea99888f0a55333a4f867','harisharan_m2_engine.js'],
-            ['Skyforge V1.35 — Harisharan M2 Reference Optimization — Publisher Source V000001','runtime/harisharan_m2_publish.cjs','8c6351edac595280e7b2d4322f89056142817e7a','harisharan_m2_publish.cjs']
+            ['PORT-000014__SCHEDULE_NARRATIVE__LIVE_V000001__Harisharan Residence','runtime/harisharan_m2_publish.cjs','8c6351edac595280e7b2d4322f89056142817e7a','harisharan_m2_publish.cjs']
           ];
           for(const [title,sourcePath,sha,name] of sources){
             const q=new URLSearchParams({q:"name = '"+title+"' and mimeType = 'application/vnd.google-apps.document' and trashed = false",fields:'nextPageToken,files(id,name)',pageSize:'100'});
