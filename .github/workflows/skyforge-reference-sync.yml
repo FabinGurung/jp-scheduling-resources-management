@@ -75,7 +75,7 @@ jobs:
             ['Skyforge V1.32 — Publisher Workflow — Source Code V000003','runtime/productivity-starters-v132.mjs','98a9ddc0563f0a19b97ef5df8295c963986471a8','productivity-starters-v132.mjs'],
             ['Skyforge V1.32 — Publisher Workflow — Source Code V000003','runtime/build-site-docsheet-v132.mjs','5d5f407267f4f82177cdf9d127eaac6064611935','build-site-docsheet-v132.mjs'],
             ['Skyforge V1.33 — Shared Portfolio Leveling — Publisher Source V000001','runtime/shared_portfolio_leveling.py','f326b524150c3c06ba465b303ff8e91536eeaff7','shared_portfolio_leveling.py'],
-            ['Skyforge V1.34 — Harisharan Integrated Pilot — Publisher Source V000001','runtime/harisharan_pilot.py','4c88d678b3064c51c603c52fc178fd0591b1f2d3','harisharan_pilot.py']
+            ['Skyforge V1.34 — Harisharan Integrated Pilot — Publisher Source V000002','runtime/harisharan_pilot.py','66c0a1defa6d21bc9b391834e463645061a74cd3','harisharan_pilot.py']
           ];
           for(const [title,sourcePath,sha,name] of sources){
             const q=new URLSearchParams({q:"name = '"+title+"' and mimeType = 'application/vnd.google-apps.document' and trashed = false",fields:'nextPageToken,files(id,name)',pageSize:'100'});
