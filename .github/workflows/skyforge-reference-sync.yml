@@ -85,7 +85,8 @@ jobs:
             ['PORT-000014__SCHEDULE_NARRATIVE__LIVE_V000001__Harisharan Residence','runtime/harisharan_m4_publish.cjs','61481da58ae34352f810fdf5a117bb7bc9657505','harisharan_m4_publish.cjs'],
             ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','review/portfolio_workload_m5.js','aa4b8e1716b1ea518d1459c903cc0bafe09686b7','portfolio_workload_m5.js'],
             ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','review/portfolio_network_m5.js','1ae94843fda87a901f650ea0448f6b40ac1ca88a','portfolio_network_m5.js'],
-            ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','runtime/portfolio_m5_publish.cjs','deeaf62a4c1dc4c355a6595bbe37385ef5493ddd','portfolio_m5_publish.cjs']
+            ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','review/portfolio_shared_pool_m6.js','70a0fbdf7e5a6c6c74d33cc567fe8ca06edcc449','portfolio_shared_pool_m6.js'],
+            ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','runtime/portfolio_m6_publish.cjs','69c11bf62d88dc7dab0eaddd53e551c197a3d04b','portfolio_m6_publish.cjs']
           ];
           for(const [title,sourcePath,sha,name] of sources){
             const q=new URLSearchParams({q:"name = '"+title+"' and mimeType = 'application/vnd.google-apps.document' and trashed = false",fields:'nextPageToken,files(id,name)',pageSize:'100'});
@@ -110,7 +111,7 @@ jobs:
             if(actual!==sha)throw Error('Native code changed: AI review and checksum registration required for '+name);
             writeFileSync(join(out,name),code);
           }
-          console.log('SKYFORGE_NATIVE_CODE_READBACK_PASS 34 exact reviewed source files');
+          console.log('SKYFORGE_NATIVE_CODE_READBACK_PASS 35 exact reviewed source files');
           NODE
       - name: Reconstruct complete reviewed kernel from native Google Docs
         env:
@@ -567,8 +568,9 @@ jobs:
         run: |
           node --check "$RUNNER_TEMP/skyforge-native-code/portfolio_workload_m5.js"
           node --check "$RUNNER_TEMP/skyforge-native-code/portfolio_network_m5.js"
-          node --check "$RUNNER_TEMP/skyforge-native-code/portfolio_m5_publish.cjs"
-          node "$RUNNER_TEMP/skyforge-native-code/portfolio_m5_publish.cjs" dist
+          node --check "$RUNNER_TEMP/skyforge-native-code/portfolio_shared_pool_m6.js"
+          node --check "$RUNNER_TEMP/skyforge-native-code/portfolio_m6_publish.cjs"
+          node "$RUNNER_TEMP/skyforge-native-code/portfolio_m6_publish.cjs" dist
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
           import {readFileSync} from 'node:fs';
@@ -646,6 +648,7 @@ jobs:
           assert.equal(release.harisharan_m4,'V1.37_MATERIAL_AND_HISTORICAL_BUDGET_REFERENCE');const m4=har.harisharan_pilot.m4;assert.equal(m4.state,'REFERENCE_BUDGET_NOT_PROCUREMENT');assert.equal(m4.original_holds,17);assert.equal(m4.materials.length,49);assert.ok(m4.materials.every(r=>r.length===7&&Number.isFinite(r[2])&&!r[6].includes('docs.google.com')));assert.equal(m4.cost_model,'HISTORICAL_BUDGET_RECONCILED_PRIVATE');assert.deepEqual(Object.keys(m4).sort(),['state','original_holds','materials','cost_model'].sort());
           const m5=await (await get('schedules/data/portfolio-m5.json')).json();assert.equal(release.portfolio_m5,'V1.38_NATIVE_REFERENCE_SENSITIVITY');assert.equal(m5.state,'REFERENCE_SENSITIVITY_NOT_APPROVED');assert.equal(m5.work_items,release.estimate_lines);assert.equal(m5.projects.length,release.active_projects);assert.equal(m5.projects.filter(x=>x.items>0).length,release.portfolio_m5_projects);assert.ok(m5.projects.every(x=>x.items?x.leveled>=x.cpm:x.leveled===null));assert.match(await (await get('schedules/projects/readiness.html')).text(),/id="m5-reference"/);
           assert.ok(m5.work_items>=585);assert.ok(m5.projects_with_estimates>=16);const bishal=await (await get('schedules/data/projects/PORT-000008.json')).json();const ashok=await (await get('schedules/data/projects/PORT-000010.json')).json();assert.ok(bishal.quantity_resources.items.some(x=>x.id==='E0003'&&/250 mm reference alternative/.test(x.work)));assert.ok(ashok.quantity_resources.items.filter(x=>['E0001','E0002'].includes(x.id)&&/proxy for hypothetical/.test(x.work)&&x.materials.length===0).length===2);
+          const m6=await (await get('schedules/data/portfolio-m6.json')).json();assert.equal(release.portfolio_m6,'V1.39_SHARED_POOL_REFERENCE');assert.equal(m6.state,'REFERENCE_POOL_NOT_STAFFING_PLAN');assert.equal(m6.work_items,m5.work_items);assert.equal(m6.projects,m5.projects_with_estimates);assert.equal(m6.scenarios.length,release.portfolio_m6_scenarios);assert.ok(m6.scenarios.every(x=>x.nodes===m6.activity_nodes&&x.finish>=x.lower_bound&&x.peak.every((v,i)=>v<=x.capacity[i]+1e-7)));assert.match(await (await get('schedules/projects/readiness.html')).text(),/id="m6-reference"/);
           assert.equal((await get('src/kernel/cpm.mjs')).status,404);
           assert.doesNotMatch(await (await get('planner.html')).text(),/<script\b/i);
           console.log('SKYFORGE_STATIC_LIVE_READBACK_PASS '+process.env.GITHUB_RUN_ID);
