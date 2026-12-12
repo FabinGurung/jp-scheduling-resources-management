@@ -89,7 +89,7 @@ jobs:
             ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','review/portfolio_network_m5.js','1ae94843fda87a901f650ea0448f6b40ac1ca88a','portfolio_network_m5.js'],
             ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','review/portfolio_shared_pool_m6.js','70a0fbdf7e5a6c6c74d33cc567fe8ca06edcc449','portfolio_shared_pool_m6.js'],
             ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','runtime/portfolio_m6_publish.cjs','69c11bf62d88dc7dab0eaddd53e551c197a3d04b','portfolio_m6_publish.cjs'],
-            ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','runtime/client_projection.py','6b4b03f739d15f1d98c62021997736ea7817514a','client_projection.py']
+            ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','runtime/client_projection.py@V000002','695c0ef8966acc12844b3612d2bfeff7838453e1','client_projection.py']
           ];
           for(const [title,sourcePath,sha,name] of sources){
             const q=new URLSearchParams({q:"name = '"+title+"' and mimeType = 'application/vnd.google-apps.document' and trashed = false",fields:'nextPageToken,files(id,name)',pageSize:'100'});
@@ -605,9 +605,9 @@ jobs:
           const root=path.resolve('dist'),index=JSON.parse(fs.readFileSync(path.join(root,'schedules/data/project-index.json'),'utf8')),projects=index.projects.filter(x=>!x.retired);
           const server=http.createServer((req,res)=>{let f=path.join(root,decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(fs.existsSync(f)&&fs.statSync(f).isDirectory())f=path.join(f,'index.html');if(!fs.existsSync(f)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',f.endsWith('.js')?'text/javascript':f.endsWith('.json')?'application/json':f.endsWith('.css')?'text/css':'text/html');res.end(fs.readFileSync(f));});
           const screenshotDir='build/private/client-qa';fs.mkdirSync(screenshotDir,{recursive:true});
-          (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port+'/schedules/';const browser=await chromium.launch({headless:true,args:['--no-sandbox']});let checks=0;try{
+          (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port+'/schedules/';const browser=await chromium.launch({headless:true,args:['--no-sandbox']});let checks=0;const failures=[];try{
             for(const width of [390,1440]){
-              const page=await browser.newPage({viewport:{width,height:900}});const errors=[];page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+              const page=await browser.newPage({viewport:{width,height:900}});page.setDefaultTimeout(8000);const errors=[];page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
               async function check(route,project){
                 errors.length=0;const response=await page.goto(base+route,{waitUntil:'domcontentloaded'});assert.equal(response.status(),200,route);
                 if(project){await page.waitForFunction(t=>document.querySelector('#heading')?.textContent===t&&!document.querySelector('#view')?.textContent.includes('Loading schedule'),project.title);await page.locator('#view').locator('*').first().waitFor();}
@@ -620,13 +620,14 @@ jobs:
                 assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),route+' horizontal overflow');checks++;
                 if(['index.html','projects/index.html','projects/readiness.html','resources/index.html','projects/gantt.html?project=PORT-000014'].includes(route))await page.screenshot({path:path.join(screenshotDir,width+'-'+route.replace(/[^a-z0-9]+/gi,'-')+'.png')});
               }
-              for(const route of ['index.html','projects/index.html','projects/readiness.html','resources/index.html','resources/modules.html'])await check(route);
+              async function checked(route,project){try{await check(route,project);}catch(e){failures.push({width,route,error:String(e).slice(0,350)});console.error('CLIENT_VIEW_FAILURE',width,route,String(e).slice(0,350));await page.screenshot({path:path.join(screenshotDir,'failure-'+width+'-'+route.replace(/[^a-z0-9]+/gi,'-')+'.png')}).catch(()=>{});}}
+              for(const route of ['index.html','projects/index.html','projects/readiness.html','resources/index.html','resources/modules.html'])await checked(route);
               for(const project of projects){
-                for(const route of ['activities','gantt','control','calendar','milestones','packages','drawings'])await check('projects/'+route+'.html?project='+project.id,project);
-                await check('projects/control.html?project='+project.id+'&view=quantities',project);
+                for(const route of ['activities','gantt','control','calendar','milestones','packages','drawings'])await checked('projects/'+route+'.html?project='+project.id,project);
+                await checked('projects/control.html?project='+project.id+'&view=quantities',project);
               }await page.close();
             }
-          }finally{await browser.close();server.close();}assert.equal(checks,2*(projects.length*8+5));console.log('CLIENT_REBUILD_BROWSER_PASS '+checks+' views');})().catch(e=>{console.error(e);server.close();process.exitCode=1;});
+          }finally{await browser.close();server.close();}assert.deepEqual(failures,[],'Client view acceptance failures');assert.equal(checks,2*(projects.length*8+5));console.log('CLIENT_REBUILD_BROWSER_PASS '+checks+' views');})().catch(e=>{console.error(e);server.close();process.exitCode=1;});
           NODE
       - uses: actions/configure-pages@v5
       - name: Retain current client browser screenshots
