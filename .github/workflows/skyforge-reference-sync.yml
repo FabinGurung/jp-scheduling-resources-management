@@ -21,6 +21,8 @@ concurrency:
 
 jobs:
   reference-sync-and-publish:
+    outputs:
+      client_manifest_sha256: ${{ steps.client-projection.outputs.manifest_sha256 }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -86,7 +88,8 @@ jobs:
             ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','review/portfolio_workload_m5.js','aa4b8e1716b1ea518d1459c903cc0bafe09686b7','portfolio_workload_m5.js'],
             ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','review/portfolio_network_m5.js','1ae94843fda87a901f650ea0448f6b40ac1ca88a','portfolio_network_m5.js'],
             ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','review/portfolio_shared_pool_m6.js','70a0fbdf7e5a6c6c74d33cc567fe8ca06edcc449','portfolio_shared_pool_m6.js'],
-            ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','runtime/portfolio_m6_publish.cjs','69c11bf62d88dc7dab0eaddd53e551c197a3d04b','portfolio_m6_publish.cjs']
+            ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','runtime/portfolio_m6_publish.cjs','69c11bf62d88dc7dab0eaddd53e551c197a3d04b','portfolio_m6_publish.cjs'],
+            ['Skyforge V1.40 — Client Projection — Source Code V000001','runtime/client_projection.py','6b4b03f739d15f1d98c62021997736ea7817514a','client_projection.py']
           ];
           for(const [title,sourcePath,sha,name] of sources){
             const q=new URLSearchParams({q:"name = '"+title+"' and mimeType = 'application/vnd.google-apps.document' and trashed = false",fields:'nextPageToken,files(id,name)',pageSize:'100'});
@@ -111,7 +114,7 @@ jobs:
             if(actual!==sha)throw Error('Native code changed: AI review and checksum registration required for '+name);
             writeFileSync(join(out,name),code);
           }
-          console.log('SKYFORGE_NATIVE_CODE_READBACK_PASS 35 exact reviewed source files');
+          console.log('SKYFORGE_NATIVE_CODE_READBACK_PASS 36 exact reviewed source files');
           NODE
       - name: Reconstruct complete reviewed kernel from native Google Docs
         env:
@@ -589,100 +592,48 @@ jobs:
           check('PORT-000010',['E0001','E0002'],[/proxy for hypothetical/,/proxy for hypothetical/]);
           console.log('V1381_INTAKE_CONTRACT_PASS');
           NODE
-      - name: Prepare client-facing publication and verify final presentation
+      - name: Rebuild client presentation from the current native source
+        id: client-projection
         run: |
-          python3 - <<'PY'
-          import pathlib, re, json, html
-          root=pathlib.Path("dist")
-          sched=root/"schedules"
-          data=sched/"data"
-          index=json.loads((data/"project-index.json").read_text())
-          projects=[p for p in index["projects"] if not p.get("retired")]
-          release=json.loads((sched/"release.json").read_text())
-          assert len(projects)==release["active_projects"]
-          def save(p,s): p.write_text(s,encoding="utf-8")
-          def load(p): return p.read_text(encoding="utf-8")
-          # Keep the internal review document private. Preserve the previous public URL as a useful landing page.
-          def landing(title,body,up="../"):
-              return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+' — Skyforge</title><link rel="stylesheet" href="'+up+'assets/styles.css"></head><body><header class="top"><a class="brand" href="'+up+'index.html">SKYFORGE</a><nav aria-label="Primary navigation"><a href="'+up+'index.html">Home</a><a href="'+up+'projects/index.html">Projects</a><a href="'+up+'resources/index.html">Resources</a></nav></header><main class="shell"><section class="hero"><h1>'+title+'</h1>'+body+'</section></main></body></html>'
-          save(sched/"projects/sources.html",landing("Projects",'<p>View the available project programmes and quantities.</p><p><a href="index.html">Browse projects</a></p>'))
-          save(sched/"resources/sources.html",landing("Resources",'<p>View construction work rates and material information.</p><p><a href="index.html">Browse resources</a></p>'))
-          # Publish only aggregate client planning results, not first-blocker or measurement audit counts.
-          file=sched/"projects/readiness.html"
-          old=load(file)
-          start=old.index('<section id="m5-reference">')
-          end=old.index('</main>',start)
-          tables=old[start:end]
-          tables=tables.replace("Portfolio reference workload and resource sensitivity","Project planning estimates").replace("Shared portfolio resource sensitivity","Shared resource planning").replace("Partial lots","Items with incomplete scope")
-          tables=tables.replace("Calculated from each registered native project Sheet. Relative working days only. Assumed independent generic project crews; incomplete scope and partial lots are not a construction programme. Harisharan here is the historical BOQ scenario, not the separate integrated pilot.","Estimated working days for available project scopes. These are planning estimates, not approved construction dates.").replace("Hypothetical pooled resources across project reference scopes, with individual project capacity limits. Relative workdays only; no staffing commitment, field approval or actual progress.","Illustrative resource options across projects. Actual staffing and construction dates require confirmation.")
-          save(file,landing("Portfolio planning",'<p>Compare available project estimates and resource options.</p>').replace('</main>',tables+'</main>'))
-          app=sched/"assets/app.js"
-          js=load(app)
-          js,n=re.subn(r'(?m)^  const readiness=model\.network_readiness;\n  if\(readiness\)\{[^\n]*\}\n','  if(model.network_readiness){make(view,"p","muted","Planning quantities and dates are preliminary until confirmed.");}\n',js)
-          assert n==1,"Expected readiness UI changed"
-          # V000009: remove actual private href producers left by static_publish.py.
-          # Do not disable the artifact-wide leak check or alter computational payloads.
-          private_calls=re.compile(r'href\((view|footer),\s*"([^"\r\n]*)",\s*"https?://(?:docs|drive)\.google\.com/[^"\r\n]*"\);')
-          def project_link(m):
-              label=m.group(2)
-              if label in ("Open work rates source","Open material norms source","Open construction guidance"):
-                  client_label={"Open work rates source":"Work rates","Open material norms source":"Material norms","Open construction guidance":"Construction guidance"}[label]
-                  return 'href('+m.group(1)+',"'+client_label+'","../resources/index.html");'
-              return ''
-          js,nlinks=private_calls.subn(project_link,js)
-          assert nlinks>0,"Expected private presentation links changed"
-          js=js.replace('href(view,"Project source register","../resources/sources.html");','')
-          js=js.replace('href(view,"Open the signed-in source register for control inputs","../resources/sources.html");','')
-          js=js.replace('Source and version history','Project information')
-          print("CLIENT_JS_LINK_PROJECTION_PASS")
-          save(app,js)
-          # Remove the source gallery rather than merely hiding its links.
-          gallery=root/"source-gallery.js"
-          assert gallery.exists(),"Expected source gallery missing"
-          gallery.unlink()
-          private=re.compile(r'https?://(?:docs|drive)\.google\.com/[^\s"\'<>\\]+',re.I)
-          internal=re.compile(r'<a\b[^>]*>(?:\s|<[^>]+>)*(?:Project sources|Planning readiness and blockers|Source gallery|Source register|Google Doc and Python configuration|Google Sheet|Drive folder)(?:\s|<[^>]+>)*</a>',re.I)
-          for f in root.rglob("*.html"):
-              s=load(f)
-              s=re.sub(r'<script\b[^>]*data-jp-source-gallery[^>]*>\s*</script>','',s,flags=re.I)
-              s=internal.sub('',s)
-              s=re.sub(r'<a\b[^>]*href=["\']https?://(?:docs|drive)\.google\.com/[^"\']*["\'][^>]*>(.*?)</a>',r'\1',s,flags=re.I|re.S)
-              s=private.sub('[available from project team]',s)
-              save(f,s)
-          # Keep computational release metadata for machine readback; remove detailed internal review lists from project data.
-          def scrub(obj):
-              if isinstance(obj,dict): return {k:scrub(v) for k,v in obj.items()}
-              if isinstance(obj,list): return [scrub(v) for v in obj]
-              if isinstance(obj,str): return private.sub('',obj)
-              return obj
-          for f in root.rglob("*.json"):
-              obj=json.loads(load(f))
-              if f.parent==data/"projects" and isinstance(obj,dict) and isinstance(obj.get("network_readiness"),dict):
-                  for key in ["first_blockers","input_gaps"]: obj["network_readiness"].pop(key,None)
-              save(f,json.dumps(scrub(obj),ensure_ascii=False,separators=(",",":")))
-          # The generated artifact, not merely the visible menu, must exclude direct native source URLs.
-          leaks=[]
-          for f in root.rglob("*"):
-              if f.is_file() and f.suffix.lower() in {".html",".json",".js",".mjs",".css",".svg"} and private.search(load(f)):
-                  leaks.append(str(f.relative_to(root)))
-          assert not leaks,"Private source URLs remain in: "+", ".join(leaks)
-          release["client_presentation"]="V140_CLIENT_PROJECTION"
-          save(sched/"release.json",json.dumps(release,separators=(",",":")))
-          print("CLIENT_PROJECTION_PASS projects="+str(len(projects)))
-          PY
+          python3 "$RUNNER_TEMP/skyforge-native-code/client_projection.py"
           node --check dist/schedules/assets/app.js
+          echo "manifest_sha256=$(sha256sum dist/schedules/release.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Verify current client workspace in desktop and mobile browsers
+        run: |
           NODE_PATH="$RUNNER_TEMP/primavera-browser/node_modules" node <<'NODE'
           const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict'),{chromium}=require('playwright');
           const root=path.resolve('dist'),index=JSON.parse(fs.readFileSync(path.join(root,'schedules/data/project-index.json'),'utf8')),projects=index.projects.filter(x=>!x.retired);
           const server=http.createServer((req,res)=>{let f=path.join(root,decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(fs.existsSync(f)&&fs.statSync(f).isDirectory())f=path.join(f,'index.html');if(!fs.existsSync(f)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',f.endsWith('.js')?'text/javascript':f.endsWith('.json')?'application/json':f.endsWith('.css')?'text/css':'text/html');res.end(fs.readFileSync(f));});
-          (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port+'/schedules/';const browser=await chromium.launch({headless:true,args:['--no-sandbox']});let checks=0;try{for(const width of [390,1440]){const page=await browser.newPage({viewport:{width,height:844}});const errors=[];page.on('pageerror',e=>errors.push(String(e)));for(const project of projects){for(const route of ['activities','gantt','control']){const url=base+'projects/'+route+'.html?project='+project.id+(route==='control'?'&view=quantities':'');const response=await page.goto(url,{waitUntil:'networkidle'});assert.equal(response.status(),200);await page.locator('main').waitFor();const body=await page.locator('body').innerText();assert.ok(body.trim().length>50,project.id+' '+route);assert.doesNotMatch(body,/Held measurement evidence:|First blockers|Google Doc and Python configuration/i);assert.equal(await page.locator('a[href^="https://docs.google.com/"],a[href^="https://drive.google.com/"]').count(),0);checks++;}}for(const route of ['index.html','projects/index.html','projects/sources.html','projects/readiness.html','resources/index.html','resources/sources.html']){const response=await page.goto(base+route,{waitUntil:'networkidle'});assert.equal(response.status(),200);assert.equal(await page.locator('a[href^="https://docs.google.com/"],a[href^="https://drive.google.com/"]').count(),0);checks++;}assert.deepEqual(errors,[]);await page.close();}}finally{await browser.close();server.close();}console.log('CLIENT_BROWSER_PASS '+checks+' views');})().catch(e=>{console.error(e);server.close();process.exitCode=1;});
+          const screenshotDir='build/private/client-qa';fs.mkdirSync(screenshotDir,{recursive:true});
+          (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port+'/schedules/';const browser=await chromium.launch({headless:true,args:['--no-sandbox']});let checks=0;try{
+            for(const width of [390,1440]){
+              const page=await browser.newPage({viewport:{width,height:900}});const errors=[];page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+              async function check(route,project){
+                errors.length=0;const response=await page.goto(base+route,{waitUntil:'domcontentloaded'});assert.equal(response.status(),200,route);
+                if(project){await page.waitForFunction(t=>document.querySelector('#heading')?.textContent===t&&!document.querySelector('#view')?.textContent.includes('Loading schedule'),project.title);await page.locator('#view').locator('*').first().waitFor();}
+                if(route==='index.html')await page.waitForFunction(()=>!document.querySelector('#count').textContent.includes('Loading'));
+                if(route==='projects/index.html'){await page.locator('.project-card').first().waitFor();assert.equal(await page.locator('.project-card').count(),projects.length);}
+                if(route==='resources/index.html')await page.locator('#resourceList table').first().waitFor();
+                if(route==='resources/modules.html')await page.locator('#moduleList button').first().waitFor();
+                const body=await page.locator('body').innerText();assert.ok(body.trim().length>50,route);assert.doesNotMatch(body,/Held measurement evidence:|First blockers|Google Doc and Python configuration|Open version archive|signed-in source register|Information could not be loaded/i,route);
+                assert.equal(await page.locator('a[href*="docs.google.com"],a[href*="drive.google.com"]').count(),0,route);assert.deepEqual(errors,[],route);
+                assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),route+' horizontal overflow');checks++;
+                if(['index.html','projects/index.html','projects/readiness.html','resources/index.html','projects/gantt.html?project=PORT-000014'].includes(route))await page.screenshot({path:path.join(screenshotDir,width+'-'+route.replace(/[^a-z0-9]+/gi,'-')+'.png')});
+              }
+              for(const route of ['index.html','projects/index.html','projects/readiness.html','resources/index.html','resources/modules.html'])await check(route);
+              for(const project of projects){
+                for(const route of ['activities','gantt','control','calendar','milestones','packages','drawings'])await check('projects/'+route+'.html?project='+project.id,project);
+                await check('projects/control.html?project='+project.id+'&view=quantities',project);
+              }await page.close();
+            }
+          }finally{await browser.close();server.close();}assert.equal(checks,2*(projects.length*8+5));console.log('CLIENT_REBUILD_BROWSER_PASS '+checks+' views');})().catch(e=>{console.error(e);server.close();process.exitCode=1;});
           NODE
       - uses: actions/configure-pages@v5
-      - name: Retain final Harisharan browser screenshots
+      - name: Retain current client browser screenshots
         uses: actions/upload-artifact@v4
         with:
-          name: harisharan-qa-screenshots
-          path: build/private/harisharan-qa
+          name: skyforge-client-qa-screenshots
+          path: build/private/client-qa
           retention-days: 7
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -706,67 +657,36 @@ jobs:
           artifact_name: github-pages
 
   live-readback:
-    needs: deploy
+    needs: [deploy, reference-sync-and-publish]
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Verify exact published static edition and removed engine payload
+      - name: Verify exact deployed client artifact and excluded legacy files
+        env:
+          CLIENT_MANIFEST_SHA: ${{ needs.reference-sync-and-publish.outputs.client_manifest_sha256 }}
         run: |
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
+          import {createHash} from 'node:crypto';
           const root='https://fabingurung.github.io/jp-scheduling-resources-management/';
-          const url=p=>root+p+(p.includes('?')?'&':'?')+'release='+process.env.GITHUB_RUN_ID;
-          const get=async p=>fetch(url(p),{cache:'no-store',signal:AbortSignal.timeout(15000)});
+          const get=async p=>fetch(root+p.split('/').map(encodeURIComponent).join('/')+'?release='+process.env.GITHUB_RUN_ID,{cache:'no-store',signal:AbortSignal.timeout(20000)});
+          const digest=b=>createHash('sha256').update(b).digest('hex');
           let release=null;
-          for(let i=0;i<12;i++){
-            try{const r=await get('schedules/release.json');if(r.ok){const j=await r.json();if(j.workflow_run===process.env.GITHUB_RUN_ID){release=j;break;}}}catch{}
-            await new Promise(r=>setTimeout(r,5000));
-          }
-          assert.ok(release,'Expected published release not found');assert.equal(release.publisher_commit,process.env.GITHUB_SHA);assert.equal(release.public_engine_files,0);assert.equal(release.interactive_pages,14);assert.equal(release.kernel_source,'GOOGLE_DOCS_EXACT_SNAPSHOT');assert.equal(release.progress_control,'B1_NATIVE_PRECOMPUTED');assert.equal(release.forecast_control,'B2A_NATIVE_PRECOMPUTED');assert.equal(release.physical_progress,'B2B_NATIVE_PRECOMPUTED');assert.equal(release.gantt_overlay,'B2C_NATIVE_PRECOMPUTED');assert.equal(release.p6_structure,'P6_TERMINOLOGY_WBS_V1');assert.equal(release.quantity_resources,'V126_NATIVE_PRECOMPUTED');const qp=await (await get('schedules/data/quantity-portfolio.json')).json();assert.equal(qp.projects.length,release.active_projects);assert.equal(release.active_projects,23);assert.ok(release.estimate_lines>0);assert.equal(release.activity_network,'V127_NATIVE_PRECOMPUTED');const np=await (await get('schedules/data/activity-network-portfolio.json')).json();assert.equal(np.projects.length,release.active_projects);assert.equal(np.engine,'V1.27');assert.equal(np.projects.reduce((n,x)=>n+x.candidate_activities,0),release.candidate_activities);assert.equal(release.source_navigator,'V128_REGISTERED_LINKS');assert.equal(release.source_navigator_projects,release.active_projects);assert.equal(release.network_readiness,'V129_NATIVE_PRECOMPUTED');assert.equal(release.boq_wbs_grouping,'V130_NATIVE_GROUPING');assert.equal(release.gantt_wbs_grouping,'V131_GROUPED_PRESENTATION');const wg=await (await get('schedules/data/boq-wbs-portfolio.json')).json();assert.equal(wg.projects.length,release.active_projects);assert.equal(wg.projects.reduce((n,x)=>n+x.work_items,0),release.estimate_lines);const nr=await (await get('schedules/data/network-readiness-portfolio.json')).json();assert.equal(nr.projects.length,release.active_projects);assert.equal(nr.projects.reduce((n,x)=>n+x.measurement_facts_held,0),release.measurement_facts_held);assert.equal(release.client_presentation,'V140_CLIENT_PROJECTION');assert.match(await (await get('schedules/projects/readiness.html')).text(),/Portfolio planning/);const sn=await (await get('schedules/projects/sources.html')).text();assert.match(sn,/Browse projects/);assert.doesNotMatch(sn,/Google Doc and Python configuration|https:\/\/(?:docs|drive)\.google\.com\//);assert.doesNotMatch(await (await get('schedules/projects/index.html')).text(),/Project sources<\/a>/);assert.equal((await get('source-gallery.js')).status,404);assert.doesNotMatch(await (await get('schedules/assets/app.js')).text(),/https?:\/\/(?:docs|drive)\.google\.com\//i);const sp=await (await get("schedules/data/shared-resource-portfolio.json")).json();assert.equal(release.shared_leveling_engine,"V1.33_SHARED_CAL_STD");assert.equal(sp.projects.length,release.active_projects);assert.equal(sp.projects.filter(x=>x.state==="AVAILABLE").length,release.accepted_shared_leveling_projects);
-          for(const p of ['index.html','schedules/','schedules/projects/index.html','schedules/projects/gantt.html?project=PORT-000001','schedules/projects/calendar.html?project=PORT-000001','schedules/projects/control.html?project=PORT-000001','schedules/resources/index.html','schedules/resources/modules.html','schedules/resources/sources.html','planner.html'])assert.equal((await get(p)).status,200,p);
-          const m=await (await get('schedules/data/projects/PORT-000001.json')).json();
-          assert.equal(m.planning_control.scenario.state,'RELATIVE_CALENDAR');assert.equal(m.planning_control.scenario.finish,524);assert.equal(m.planning_control.scenario.zero_float_count,91);assert.equal(m.planning_control.scenario.activities.length,156);
-          assert.ok(!('relative_span_mismatches' in m.planning_control));assert.ok(m.progress_control);assert.ok(m.forecast_control);assert.ok(['AVAILABLE','NOT_AVAILABLE'].includes(m.physical_progress.state));assert.ok(['AVAILABLE','NOT_AVAILABLE'].includes(m.gantt_overlay.state));assert.ok((await (await get('schedules/assets/app.js')).text()).includes('ganttOverlayView();'));assert.ok((await (await get('schedules/assets/app.js')).text()).includes('Measured physical progress'));assert.ok(!('intake_counts' in m.planning_settings));assert.ok(m.public_narrative.includes('The construction programme organizes activities, dependencies, work stages and milestones.'));assert.ok(m.p6_structure.template.length===8);const har=await (await get('schedules/data/projects/PORT-000014.json')).json();assert.equal(har.p6_structure.mode,'Hierarchical WBS');assert.ok((await (await get('schedules/assets/app.js')).text()).includes('p6WbsTree'));assert.equal(release.harisharan_pilot,"V000003_REFERENCE_MILESTONE");assert.equal(har.harisharan_pilot.version,"V000003");assert.equal(har.harisharan_pilot.activities.length,839);assert.equal(har.harisharan_pilot.trade_scenario.activities.length,839);assert.equal(har.harisharan_pilot.planning_coverage,34);assert.equal(har.harisharan_pilot.scope.length,34);assert.equal(har.harisharan_pilot.assumptions.length,11);assert.equal(har.harisharan_pilot.rate_holds,0);assert.equal(release.harisharan_maintenance,"V1.34.1_M1_QA");assert.equal(har.harisharan_pilot.material_counts.total,har.harisharan_pilot.materials.length);assert.equal(har.harisharan_pilot.material_counts.held,har.harisharan_pilot.materials.filter(x=>x.quantity===null).length);
-          assert.equal(release.harisharan_m2,'V1.35_REFERENCE_OPTIMIZATION');assert.equal(har.harisharan_pilot.m2.state,'REFERENCE_SCENARIO_NOT_APPROVED');assert.equal(har.harisharan_pilot.m2.shared.activities.length,839);assert.equal(har.harisharan_pilot.m2.trade.activities.length,839);assert.equal(har.harisharan_pilot.m2.dependency_violations,0);assert.equal(har.harisharan_pilot.m2.modeled_capacity_violations,0);assert.deepEqual(Object.keys(har.harisharan_pilot.m2).sort(),['dependency_violations','modeled_capacity_violations','proposed_links','relationships','shared','state','trade'].sort());
-          assert.equal(release.harisharan_m3,'V1.36_FULL_WORKLOAD_REFERENCE');const m3=har.harisharan_pilot.m3;assert.equal(m3.state,'REFERENCE_WORKLOAD_COMPLETE_NOT_APPROVED');assert.equal(m3.activities,839);assert.equal(m3.positive_duration,697);assert.equal(m3.missing,0);assert.equal(m3.new_demands,368);assert.equal(m3.violations,0);assert.equal(m3.shared.activities.length,839);assert.equal(m3.trade.activities.length,839);assert.equal(m3.demand.length,368);assert.equal(m3.relationships,1411);assert.equal(m3.milestones,142);assert.ok(m3.demand.every(r=>r.length===9));
-          assert.equal(release.harisharan_m4,'V1.37_MATERIAL_AND_HISTORICAL_BUDGET_REFERENCE');const m4=har.harisharan_pilot.m4;assert.equal(m4.state,'REFERENCE_BUDGET_NOT_PROCUREMENT');assert.equal(m4.original_holds,17);assert.equal(m4.materials.length,49);assert.ok(m4.materials.every(r=>r.length===7&&Number.isFinite(r[2])&&!r[6].includes('docs.google.com')));assert.equal(m4.cost_model,'HISTORICAL_BUDGET_RECONCILED_PRIVATE');assert.deepEqual(Object.keys(m4).sort(),['state','original_holds','materials','cost_model'].sort());
-          const m5=await (await get('schedules/data/portfolio-m5.json')).json();assert.equal(release.portfolio_m5,'V1.38_NATIVE_REFERENCE_SENSITIVITY');assert.equal(m5.state,'REFERENCE_SENSITIVITY_NOT_APPROVED');assert.equal(m5.work_items,release.estimate_lines);assert.equal(m5.projects.length,release.active_projects);assert.equal(m5.projects.filter(x=>x.items>0).length,release.portfolio_m5_projects);assert.ok(m5.projects.every(x=>x.items?x.leveled>=x.cpm:x.leveled===null));assert.match(await (await get('schedules/projects/readiness.html')).text(),/id="m5-reference"/);
-          assert.ok(m5.work_items>=585);assert.ok(m5.projects_with_estimates>=16);const bishal=await (await get('schedules/data/projects/PORT-000008.json')).json();const ashok=await (await get('schedules/data/projects/PORT-000010.json')).json();assert.ok(bishal.quantity_resources.items.some(x=>x.id==='E0003'&&/250 mm reference alternative/.test(x.work)));assert.ok(ashok.quantity_resources.items.filter(x=>['E0001','E0002'].includes(x.id)&&/proxy for hypothetical/.test(x.work)&&x.materials.length===0).length===2);
-          const m6=await (await get('schedules/data/portfolio-m6.json')).json();assert.equal(release.portfolio_m6,'V1.39_SHARED_POOL_REFERENCE');assert.equal(m6.state,'REFERENCE_POOL_NOT_STAFFING_PLAN');assert.equal(m6.work_items,m5.work_items);assert.equal(m6.projects,m5.projects_with_estimates);assert.equal(m6.scenarios.length,release.portfolio_m6_scenarios);assert.ok(m6.scenarios.every(x=>x.nodes===m6.activity_nodes&&x.finish>=x.lower_bound&&x.peak.every((v,i)=>v<=x.capacity[i]+1e-7)));assert.match(await (await get('schedules/projects/readiness.html')).text(),/id="m6-reference"/);
-          assert.equal((await get('src/kernel/cpm.mjs')).status,404);
-          assert.doesNotMatch(await (await get('planner.html')).text(),/<script\b/i);
-          console.log('SKYFORGE_STATIC_LIVE_READBACK_PASS '+process.env.GITHUB_RUN_ID);
+          for(let i=0;i<18;i++){try{const r=await get('schedules/release.json');if(r.ok){const b=Buffer.from(await r.arrayBuffer()),j=JSON.parse(b);if(j.workflow_run===process.env.GITHUB_RUN_ID){assert.equal(digest(b),process.env.CLIENT_MANIFEST_SHA);release=j;break;}}}catch{}await new Promise(r=>setTimeout(r,5000));}
+          assert.ok(release,'Exact client release manifest not visible');assert.equal(release.publisher_commit,process.env.GITHUB_SHA);assert.equal(release.client_presentation,'V140_CLIENT_REBUILD');
+          const files=Object.entries(release.files);assert.ok(files.length>30);assert.ok(release.active_projects>0);
+          for(let i=0;i<files.length;i+=8){await Promise.all(files.slice(i,i+8).map(async([p,expected])=>{const r=await get(p);assert.equal(r.status,200,p);assert.equal(digest(Buffer.from(await r.arrayBuffer())),expected,p);}));}
+          for(const p of ['source-gallery.js','schedules/data/source-register.json','schedules/data/network-readiness-portfolio.json','src/kernel/cpm.mjs'])assert.equal((await get(p)).status,404,p);
+          const index=await(await get('schedules/data/project-index.json')).json();assert.equal(index.projects.filter(p=>!p.retired).length,release.active_projects);
+          console.log('SKYFORGE_EXACT_CLIENT_LIVE_READBACK_PASS '+files.length+' files '+release.active_projects+' projects');
           NODE
 
-  tagged-release-v128:
-    needs: live-readback
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    steps:
-      - name: Tag and release the verified V1.28 publication
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          tag='v1.28.0-skyforge-project-sources.1'
-          if gh release view "$tag" >/dev/null 2>&1; then
-            echo "Version already released; preserving its immutable target."
-          else
-            gh release create "$tag" --target "$GITHUB_SHA" --title "Skyforge v1.28.0 · Project Source Navigator" --notes "Verified Docs- and Sheets-backed publication. All 23 active projects have registered planning folder, narrative/Python configuration and schedule Sheet hyperlinks; retired identity retained in the signed-in master register. Shared programming sources remain native Docs. Existing Drive permissions unchanged. V1.27 candidate activity networks and resource validation preserved. Live navigator: https://fabingurung.github.io/jp-scheduling-resources-management/schedules/projects/sources.html"
-          fi
-          gh release view "$tag" --json tagName,url,targetCommitish,isDraft,isPrerelease
-          gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq '.object.sha'
-
-  tagged-release-harisharan-m1:
+  tagged-release-client-rebuild:
     needs: live-readback
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
@@ -774,43 +694,16 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Release Harisharan reference-planning milestone
+      - name: Tag and release verified client publication
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          tag='v1.34.0-harisharan-planning.1'
+          tag='v1.40.0-skyforge-client-rebuild.1'
           if gh release view "$tag" >/dev/null 2>&1; then
-            echo "Milestone already released; immutable target preserved."
+            test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq '.object.sha')" = "$GITHUB_SHA"
           else
-            gh release create "$tag" --target "$GITHUB_SHA" --title "Skyforge M1 · Harisharan reference planning" --notes "First integrated project milestone: 839 activities, 1321 FS0 links, live native Sheets recalculation, two resource scenarios, 34 BOQ planning workload mappings including eight assumption-based items, cost/material/progress/forecast modules and existing Pages projection. This is an assumption-based planning engine release, NOT a signed structural design, measured site record or approved construction baseline. Missing field evidence, independent trade availability, design and final quantities remain explicit. Other projects and accepted records are unchanged. Live model: https://fabingurung.github.io/jp-scheduling-resources-management/schedules/projects/gantt.html?project=PORT-000014 ."
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Skyforge V1.40 - client workspace rebuild" --notes "Google Docs and Sheets remain authoritative; current shared planning workspace regenerated, legacy content archived in Drive, client privacy and desktop/mobile browser QA verified; exact deployed file readback passed. Reference planning is not construction approval. No new project measurements or actual progress were fabricated."
           fi
-          gh release view "$tag" --json tagName,url,targetCommitish,isDraft,isPrerelease
-
-  tagged-release-harisharan-m3:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - name: Release exact previously verified M3 milestone
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          target='23699d4611d521d285307e9a6a1c6c17c42c1571'
-          tag='v1.36.0-harisharan-full-workload.1'
-          test "$(gh api "repos/$GH_REPO/actions/runs/47596128677" --jq '.conclusion')" = success
-          test "$(gh api "repos/$GH_REPO/actions/runs/47596128677" --jq '.head_sha')" = "$target"
-          if ! gh release view "$tag" >/dev/null 2>&1; then
-            if gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
-              test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq '.object.sha')" = "$target"
-            fi
-            gh release create "$tag" --target "$target" --title "Skyforge M3 - Harisharan fully loaded reference planning" --notes "Verified V1.36 milestone: 839 activities, 1411 relationships, 697/697 positive-duration workloads, 142 milestones, 368 additional workload estimates, 168 browser combinations and production readback passed. Google Docs and Sheets remain authoritative. Reference planning only; no approved construction baseline, design or actual costs implied."
-          fi
-          test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq '.object.sha')" = "$target"
           gh release view "$tag" --json tagName,url,targetCommitish,isDraft,isPrerelease
