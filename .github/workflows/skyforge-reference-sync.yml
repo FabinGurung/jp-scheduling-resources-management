@@ -89,7 +89,7 @@ jobs:
             ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','review/portfolio_network_m5.js','1ae94843fda87a901f650ea0448f6b40ac1ca88a','portfolio_network_m5.js'],
             ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','review/portfolio_shared_pool_m6.js','70a0fbdf7e5a6c6c74d33cc567fe8ca06edcc449','portfolio_shared_pool_m6.js'],
             ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','runtime/portfolio_m6_publish.cjs','69c11bf62d88dc7dab0eaddd53e551c197a3d04b','portfolio_m6_publish.cjs'],
-            ['Skyforge V1.40 — Client Projection — Source Code V000001','runtime/client_projection.py','6b4b03f739d15f1d98c62021997736ea7817514a','client_projection.py']
+            ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','runtime/client_projection.py','6b4b03f739d15f1d98c62021997736ea7817514a','client_projection.py']
           ];
           for(const [title,sourcePath,sha,name] of sources){
             const q=new URLSearchParams({q:"name = '"+title+"' and mimeType = 'application/vnd.google-apps.document' and trashed = false",fields:'nextPageToken,files(id,name)',pageSize:'100'});
