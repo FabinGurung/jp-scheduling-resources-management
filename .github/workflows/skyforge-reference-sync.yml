@@ -89,7 +89,7 @@ jobs:
             ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','review/portfolio_network_m5.js','1ae94843fda87a901f650ea0448f6b40ac1ca88a','portfolio_network_m5.js'],
             ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','review/portfolio_shared_pool_m6.js','70a0fbdf7e5a6c6c74d33cc567fe8ca06edcc449','portfolio_shared_pool_m6.js'],
             ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','runtime/portfolio_m6_publish.cjs','69c11bf62d88dc7dab0eaddd53e551c197a3d04b','portfolio_m6_publish.cjs'],
-            ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','runtime/client_projection.py@V000002','695c0ef8966acc12844b3612d2bfeff7838453e1','client_projection.py']
+            ['Skyforge V1.26 — Estimate Quantities and Resource Scenarios — Source Code V000001','runtime/client_projection.py@V000003','7cd9ddc86cd2a46c3d520f3a7b73b47e578f5a73','client_projection.py']
           ];
           for(const [title,sourcePath,sha,name] of sources){
             const q=new URLSearchParams({q:"name = '"+title+"' and mimeType = 'application/vnd.google-apps.document' and trashed = false",fields:'nextPageToken,files(id,name)',pageSize:'100'});
@@ -625,7 +625,20 @@ jobs:
               for(const project of projects){
                 for(const route of ['activities','gantt','control','calendar','milestones','packages','drawings'])await checked('projects/'+route+'.html?project='+project.id,project);
                 await checked('projects/control.html?project='+project.id+'&view=quantities',project);
-              }await page.close();
+              }
+              // Exercise the controls on the reported Narayani route, independently of static QA.
+              await page.goto(base+'projects/control.html?project=PORT-000001&view=quantities');
+              await page.locator('#heading').filter({hasText:'Narayani Parajuli Residence'}).waitFor();
+              await page.locator('.pane-controls').waitFor();
+              const ws=page.locator('.workspace'),lt=page.locator('[data-pane-toggle=left]'),rt=page.locator('[data-pane-toggle=right]'),full=page.locator('[data-pane-toggle=full]');
+              await full.click();assert.equal(await ws.getAttribute('data-left'),'closed');assert.equal(await ws.getAttribute('data-right'),'closed');assert.equal(await page.locator('#filterPane').isVisible(),false);assert.equal(await page.locator('#detailsPane').isVisible(),false);
+              const wide=page.locator('#view table.wide-data').first();await wide.waitFor();assert.ok(await wide.evaluate(el=>el.getBoundingClientRect().width>=1060),'Wide table compressed');
+              await lt.click();assert.equal(await ws.getAttribute('data-left'),'open');assert.equal(await page.locator('#filterPane').isVisible(),true);
+              if(width===1440){const handle=page.locator('#filterPane .pane-resize');await handle.focus();let before=Number(await handle.getAttribute('aria-valuenow'));await handle.press('ArrowRight');assert.ok(Number(await handle.getAttribute('aria-valuenow'))>before);const box=await handle.boundingBox();before=Number(await handle.getAttribute('aria-valuenow'));await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+35,box.y+box.height/2,{steps:4});await page.mouse.up();assert.ok(Number(await handle.getAttribute('aria-valuenow'))>before,'Pointer resize did not change width');}
+              await rt.click();assert.equal(await ws.getAttribute('data-right'),'open');assert.equal(await page.locator('#detailsPane').isVisible(),true);await full.click();
+              assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Pane controls overflow');
+              await page.screenshot({path:path.join(screenshotDir,width+'-narayani-full-width.png')});
+              console.log('PANE_LAYOUT_INTERACTION_PASS '+width);await page.close();
             }
           }finally{await browser.close();server.close();}assert.deepEqual(failures,[],'Client view acceptance failures');assert.equal(checks,2*(projects.length*8+5));console.log('CLIENT_REBUILD_BROWSER_PASS '+checks+' views');})().catch(e=>{console.error(e);server.close();process.exitCode=1;});
           NODE
@@ -701,10 +714,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          tag='v1.40.0-skyforge-client-rebuild.1'
+          tag='v1.40.1-skyforge-pane-layout.1'
           if gh release view "$tag" >/dev/null 2>&1; then
             test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq '.object.sha')" = "$GITHUB_SHA"
           else
-            gh release create "$tag" --target "$GITHUB_SHA" --title "Skyforge V1.40 - client workspace rebuild" --notes "Google Docs and Sheets remain authoritative; current shared planning workspace regenerated, legacy content archived in Drive, client privacy and desktop/mobile browser QA verified; exact deployed file readback passed. Reference planning is not construction approval. No new project measurements or actual progress were fabricated."
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Skyforge V1.40.1 - adjustable panes and readable tables" --notes "Google Docs and Sheets remain authoritative; current shared planning workspace regenerated, legacy content archived in Drive, client privacy and desktop/mobile browser QA verified; exact deployed file readback passed. Reference planning is not construction approval. No new project measurements or actual progress were fabricated."
           fi
           gh release view "$tag" --json tagName,url,targetCommitish,isDraft,isPrerelease
